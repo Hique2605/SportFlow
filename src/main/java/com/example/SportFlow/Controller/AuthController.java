@@ -45,10 +45,6 @@ public class AuthController implements AuthControllerDoc {
         this.tokenConfig = tokenConfig;
     }
 
-    /**
-     * 1) AuthenticationManager busca o usuário pelo e-mail (AuthConfig) e compara a senha com BCrypt.
-     * 2) Se estiver certo, gera o JWT. Se estiver errado, lança BadCredentialsException -> 401.
-     */
     @Override
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest loginRequest) {
@@ -63,7 +59,6 @@ public class AuthController implements AuthControllerDoc {
         return ResponseEntity.ok(new LoginResponse(token));
     }
 
-    /** Cadastro público: sempre cria um usuário com perfil CLIENTE. */
     @Override
     @PostMapping("/register")
     public ResponseEntity<RegisterUserResponse> register(@Valid @RequestBody RegisterUserRequest request) {

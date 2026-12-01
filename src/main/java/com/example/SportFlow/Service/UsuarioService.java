@@ -31,7 +31,6 @@ public class UsuarioService {
 
         usuario.setNome(usuario.getNome().trim());
         usuario.setEmail(email);
-        // Senha sempre criptografada com BCrypt (antes era salva em texto puro)
         usuario.setSenha(passwordEncoder.encode(usuario.getSenha()));
 
         try {
@@ -77,7 +76,6 @@ public class UsuarioService {
             usuario.setPerfil(dados.getPerfil());
         }
 
-        // Se a senha não vier no corpo da requisição, mantém a atual.
         if (dados.getSenha() != null) {
             validarSenha(dados.getSenha());
             usuario.setSenha(passwordEncoder.encode(dados.getSenha()));

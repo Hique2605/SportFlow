@@ -84,7 +84,6 @@ public class Usuario implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        // O Spring Security espera o prefixo ROLE_ para usar hasRole("ADMIN")
         return List.of(new SimpleGrantedAuthority("ROLE_" + perfil.name()));
     }
 

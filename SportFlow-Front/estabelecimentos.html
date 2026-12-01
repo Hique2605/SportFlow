@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estabelecimentos — SportFlow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header id="topo" class="topo"></header>
+
+  <main class="conteudo">
+    <div class="cabecalho-pagina">
+      <div>
+        <h1>Onde jogar</h1>
+        <p>Escolha um lugar para ver as quadras e reservar um horário.</p>
+      </div>
+    </div>
+
+    <div id="alerta" class="alerta alerta-erro" hidden></div>
+
+    <section class="filtros">
+      <div class="busca">
+        <input id="busca" type="search" placeholder="Buscar por nome, bairro ou cidade...">
+      </div>
+      <div id="chips-esportes" class="chips"></div>
+    </section>
+
+    <p id="contador" class="contador"></p>
+
+    <section id="grade-estabelecimentos" class="grade-cards">
+      <div class="card carregando-card"></div>
+      <div class="card carregando-card"></div>
+      <div class="card carregando-card"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/dados.js"></script>
+  <script src="js/acoes.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/estabelecimentos.js"></script>
+</body>
+</html>

@@ -50,4 +50,3 @@ public class Pagamento {
     @Column(name = "pago_em")
     private OffsetDateTime pagoEm;
 }
-

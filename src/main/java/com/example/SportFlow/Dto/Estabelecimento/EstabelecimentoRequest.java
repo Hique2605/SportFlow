@@ -41,7 +41,6 @@ public record EstabelecimentoRequest(
         @Pattern(regexp = "^\\d{5}-?\\d{3}$", message = "CEP inválido (use 88800000 ou 88800-000)")
         String cep,
 
-        /** Só pode ser informado na atualização (o funcionário precisa existir antes). */
         UUID funcionarioId,
 
         Boolean ativo

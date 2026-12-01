@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Início — SportFlow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header id="topo" class="topo"></header>
+
+  <main class="conteudo">
+    <div id="alerta" class="alerta alerta-erro" hidden></div>
+
+    <section class="boas-vindas">
+      <div>
+        <div id="data-hoje" class="data-hoje"></div>
+        <h1 id="saudacao">Olá!</h1>
+        <p id="frase">Pronto para a próxima partida?</p>
+      </div>
+      <div class="boas-vindas-acoes">
+        <a id="acao-principal" class="btn btn-destaque" href="estabelecimentos.html">Reservar uma quadra</a>
+        <a id="acao-assistente" class="btn btn-vidro" href="assistente.html">✦ Pedir ao assistente</a>
+      </div>
+    </section>
+
+    <section id="resumo" class="resumo"></section>
+
+    <div class="grade-inicio">
+      <section class="card">
+        <div class="card-titulo">
+          <h2 id="titulo-lista-principal">Seus próximos jogos</h2>
+          <a href="agendamentos.html" class="link-ver-todos">Ver todos →</a>
+        </div>
+        <ul id="lista-principal" class="lista">
+          <li class="carregando-bloco"></li>
+          <li class="carregando-bloco"></li>
+          <li class="carregando-bloco"></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="card-titulo">
+          <h2 id="titulo-lista-lateral">Onde jogar</h2>
+          <a id="link-lateral" href="estabelecimentos.html" class="link-ver-todos">Ver todos →</a>
+        </div>
+        <ul id="lista-lateral" class="lista">
+          <li class="carregando-bloco"></li>
+          <li class="carregando-bloco"></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/dados.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

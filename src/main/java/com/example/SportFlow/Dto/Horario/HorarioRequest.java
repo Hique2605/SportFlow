@@ -18,7 +18,6 @@ public record HorarioRequest(
         @NotNull(message = "O esporte é obrigatório")
         UUID esporteId,
 
-        /** 0 = domingo, 1 = segunda ... 6 = sábado */
         @Schema(description = "0 = domingo, 1 = segunda ... 6 = sábado", example = "1")
         @NotNull(message = "O dia da semana é obrigatório")
         @Min(value = 0, message = "O dia da semana deve estar entre 0 (domingo) e 6 (sábado)")

@@ -6,7 +6,6 @@ import com.example.SportFlow.Enum.Perfil;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/** Saída de usuário: nunca expõe a senha. */
 public record UsuarioResponse(
         UUID id,
         String nome,

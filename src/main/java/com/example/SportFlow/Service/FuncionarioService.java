@@ -27,10 +27,10 @@ public class FuncionarioService {
         validarDados(dados);
         validarReferencias(dados);
 
-        if (repository.existsByUsuarioId(dados.getUsuarioId())) {
+        if (repository.existsByUsuarioIdAndEstabelecimentoId(dados.getUsuarioId(), dados.getEstabelecimentoId())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Este usuário já está cadastrado como funcionário"
+                    "Este usuário já é funcionário deste estabelecimento"
             );
         }
 
@@ -58,18 +58,17 @@ public class FuncionarioService {
 
         boolean mudouUsuario =
                 !funcionario.getUsuarioId().equals(dados.getUsuarioId());
-
-        if (mudouUsuario
-                && repository.existsByUsuarioId(dados.getUsuarioId())) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Este usuário já está cadastrado como funcionário"
-            );
-        }
-
         boolean mudouEstabelecimento =
                 !funcionario.getEstabelecimentoId()
                         .equals(dados.getEstabelecimentoId());
+
+        if ((mudouUsuario || mudouEstabelecimento)
+                && repository.existsByUsuarioIdAndEstabelecimentoId(dados.getUsuarioId(), dados.getEstabelecimentoId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este usuário já é funcionário deste estabelecimento"
+            );
+        }
 
         if (mudouEstabelecimento) {
             repository.removerComoResponsavel(id);
@@ -83,7 +82,6 @@ public class FuncionarioService {
     public void excluir(UUID id) {
         Funcionario funcionario = encontrar(id);
 
-        // Remove o vínculo opcional de responsável antes de excluir.
         repository.removerComoResponsavel(id);
 
         try {

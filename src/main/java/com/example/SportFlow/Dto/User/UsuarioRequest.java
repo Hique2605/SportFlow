@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** Criação de usuário pelo ADMIN (permite escolher o perfil). */
 public record UsuarioRequest(
         @NotBlank(message = "O nome é obrigatório")
         @Size(max = 150, message = "O nome deve ter no máximo 150 caracteres")
@@ -26,7 +25,6 @@ public record UsuarioRequest(
 
         Boolean ativo,
 
-        /** Opcional. Padrão: CLIENTE */
         Perfil perfil
 ) {
     public Usuario toEntity() {

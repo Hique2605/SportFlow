@@ -6,11 +6,16 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface FuncionarioRepository extends JpaRepository<Funcionario, UUID> {
 
-    boolean existsByUsuarioId(UUID usuarioId);
+    boolean existsByUsuarioIdAndEstabelecimentoId(UUID usuarioId, UUID estabelecimentoId);
+
+    boolean existsByUsuarioIdAndEstabelecimentoIdAndAtivoTrue(UUID usuarioId, UUID estabelecimentoId);
+
+    List<Funcionario> findByUsuarioIdAndAtivoTrue(UUID usuarioId);
 
     @Modifying
     @Query(value = """

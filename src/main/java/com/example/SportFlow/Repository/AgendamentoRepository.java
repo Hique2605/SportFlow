@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,11 +20,16 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, UUID> 
 
     List<Agendamento> findByStatus(StatusAgendamento status);
 
-    /**
-     * Existe outro agendamento (não cancelado) na MESMA QUADRA, na mesma data,
-     * com intervalo de horas sobreposto? Antes a checagem era só pelo mesmo
-     * horário, o que permitia reservar a quadra duas vezes por horários diferentes.
-     */
+    List<Agendamento> findByStatusInAndDataAgendamentoLessThanEqual(Collection<StatusAgendamento> status, LocalDate data);
+
+    @Query("""
+            SELECT a FROM Agendamento a
+            WHERE a.horario.quadraId IN (
+                SELECT q.id FROM Quadra q WHERE q.estabelecimentoId IN :estabelecimentoIds
+            )
+            """)
+    List<Agendamento> findByEstabelecimentos(@Param("estabelecimentoIds") Collection<UUID> estabelecimentoIds);
+
     @Query("""
             SELECT COUNT(a) > 0 FROM Agendamento a
             WHERE a.horario.quadraId = :quadraId

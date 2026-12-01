@@ -5,10 +5,12 @@ import com.example.SportFlow.Dto.Pagamento.PagamentoResponse;
 import com.example.SportFlow.Dto.Pagamento.PagamentoUpdateRequest;
 import com.example.SportFlow.Entity.Agendamento;
 import com.example.SportFlow.Entity.Pagamento;
+import com.example.SportFlow.Entity.Quadra;
 import com.example.SportFlow.Enum.PagamentoStatus;
 import com.example.SportFlow.Enum.StatusAgendamento;
 import com.example.SportFlow.Repository.AgendamentoRepository;
 import com.example.SportFlow.Repository.PagamentoRepository;
+import com.example.SportFlow.Repository.QuadraRepository;
 import com.example.SportFlow.config.UsuarioLogado;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,13 +21,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
-/**
- * Todos os métodos devolvem DTO montado DENTRO da transação.
- * Antes a entidade era devolvida ao controller e o Jackson tentava ler o
- * agendamento (LAZY) depois da transação fechada, gerando erro 500.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -33,6 +35,7 @@ public class PagamentoService {
 
     private final PagamentoRepository pagamentoRepository;
     private final AgendamentoRepository agendamentoRepository;
+    private final QuadraRepository quadraRepository;
     private final UsuarioLogado usuarioLogado;
 
     @Transactional
@@ -51,9 +54,11 @@ public class PagamentoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este agendamento já possui um pagamento");
         }
 
+        BigDecimal valor = exigirValorDaReserva(dto.valor(), agendamento);
+
         Pagamento novo = Pagamento.builder()
                 .agendamento(agendamento)
-                .valor(dto.valor())
+                .valor(valor)
                 .forma(dto.forma().trim())
                 .status(PagamentoStatus.PENDENTE)
                 .criadoEm(OffsetDateTime.now())
@@ -61,18 +66,24 @@ public class PagamentoService {
 
         Pagamento salvo = pagamentoRepository.save(novo);
         log.info("Pagamento {} criado para o agendamento {} ({} via {})",
-                salvo.getId(), agendamento.getId(), dto.valor(), dto.forma());
+                salvo.getId(), agendamento.getId(), valor, dto.forma());
         return PagamentoResponse.from(salvo);
     }
 
-    /** ADMIN vê todos; CLIENTE vê só os dos próprios agendamentos. */
     @Transactional(readOnly = true)
     public List<PagamentoResponse> listarTodos() {
-        boolean admin = usuarioLogado.isAdmin();
+        if (usuarioLogado.isAdmin()) {
+            return pagamentoRepository.findAll().stream().map(PagamentoResponse::from).toList();
+        }
+
         UUID logado = usuarioLogado.id();
+        Set<UUID> gerenciados = usuarioLogado.estabelecimentosGerenciados();
+        Map<UUID, UUID> estabelecimentoDaQuadra = quadraRepository.findAll().stream()
+                .collect(Collectors.toMap(Quadra::getId, Quadra::getEstabelecimentoId));
 
         return pagamentoRepository.findAll().stream()
-                .filter(p -> admin || p.getAgendamento().getUsuario().getId().equals(logado))
+                .filter(p -> p.getAgendamento().getUsuario().getId().equals(logado)
+                        || gerenciados.contains(estabelecimentoDaQuadra.get(p.getAgendamento().getHorario().getQuadraId())))
                 .map(PagamentoResponse::from)
                 .toList();
     }
@@ -93,22 +104,21 @@ public class PagamentoService {
         return PagamentoResponse.from(pagamento);
     }
 
-    /** Somente ADMIN (regra no SecurityConfig). */
     @Transactional
     public PagamentoResponse atualizar(UUID id, PagamentoUpdateRequest dados) {
         Pagamento pagamento = encontrar(id);
         exigirPendente(pagamento, "alterados");
 
-        pagamento.setValor(dados.valor());
+        pagamento.setValor(exigirValorDaReserva(dados.valor(), pagamento.getAgendamento()));
         pagamento.setForma(dados.forma().trim());
 
         return PagamentoResponse.from(pagamentoRepository.save(pagamento));
     }
 
-    /** Somente ADMIN. Confirma o pagamento e o agendamento junto. */
     @Transactional
     public PagamentoResponse confirmarPagamento(UUID id) {
         Pagamento pagamento = encontrar(id);
+        usuarioLogado.verificarGestor(estabelecimentoDo(pagamento));
         exigirPendente(pagamento, "confirmados");
 
         pagamento.setStatus(PagamentoStatus.PAGO);
@@ -124,7 +134,6 @@ public class PagamentoService {
         return PagamentoResponse.from(pagamentoRepository.save(pagamento));
     }
 
-    /** Dono do agendamento ou ADMIN. */
     @Transactional
     public PagamentoResponse cancelarPagamento(UUID id) {
         Pagamento pagamento = encontrar(id);
@@ -137,7 +146,6 @@ public class PagamentoService {
         return PagamentoResponse.from(pagamentoRepository.save(pagamento));
     }
 
-    /** Somente ADMIN. */
     @Transactional
     public void excluir(UUID id) {
         Pagamento pagamento = encontrar(id);
@@ -149,15 +157,29 @@ public class PagamentoService {
         pagamentoRepository.delete(pagamento);
     }
 
-    // ---------- auxiliares ----------
-
     private Pagamento encontrar(UUID id) {
         return pagamentoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pagamento não encontrado"));
     }
 
     private void verificarAcesso(Pagamento pagamento) {
-        usuarioLogado.verificarDonoOuAdmin(pagamento.getAgendamento().getUsuario().getId());
+        usuarioLogado.verificarDonoOuGestor(pagamento.getAgendamento().getUsuario().getId(), estabelecimentoDo(pagamento));
+    }
+
+    private UUID estabelecimentoDo(Pagamento pagamento) {
+        return quadraRepository.findById(pagamento.getAgendamento().getHorario().getQuadraId())
+                .map(Quadra::getEstabelecimentoId)
+                .orElse(null);
+    }
+
+    private BigDecimal exigirValorDaReserva(BigDecimal informado, Agendamento agendamento) {
+        BigDecimal esperado = agendamento.getValorTotal();
+        if (informado != null && informado.compareTo(esperado) != 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "O valor do pagamento deve ser igual ao valor da reserva: R$ "
+                            + esperado.setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ','));
+        }
+        return esperado;
     }
 
     private void exigirPendente(Pagamento pagamento, String acao) {

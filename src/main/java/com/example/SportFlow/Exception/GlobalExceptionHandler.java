@@ -16,21 +16,15 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/**
- * Tratamento centralizado de erros. Toda resposta de erro sai no formato
- * ProblemDetail (RFC 9457): { "status", "title", "detail", "instance" }.
- */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // 404 - Registro não encontrado
     @ExceptionHandler(EntityNotFoundException.class)
     public ProblemDetail naoEncontrado(EntityNotFoundException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    // 400 - Falha nas anotações de validação (@NotBlank, @Email, @Size...) dos DTOs
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail dadosInvalidos(MethodArgumentNotValidException ex) {
         String mensagem = ex.getBindingResult()
@@ -43,16 +37,13 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, mensagem);
     }
 
-    // 400 - Validação de parâmetros de método
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ProblemDetail parametrosInvalidos(HandlerMethodValidationException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Parâmetros inválidos");
     }
 
-    // 400 - JSON inválido
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail jsonInvalido(HttpMessageNotReadableException ex) {
-        // Mostra o motivo (ex.: campo de hora com texto inválido) para facilitar o teste
         String motivo = ex.getMostSpecificCause().getMessage();
         if (motivo != null) {
             motivo = motivo.split("\\R")[0];
@@ -65,7 +56,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // 400 - Parâmetro da URL com tipo errado (ex.: id que não é UUID)
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ProblemDetail parametroInvalido(MethodArgumentTypeMismatchException ex) {
         return ProblemDetail.forStatusAndDetail(
@@ -74,26 +64,22 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // 401 - Login com usuário inativo
     @ExceptionHandler(DisabledException.class)
     public ProblemDetail usuarioInativo(DisabledException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Usuário inativo");
     }
 
-    // 401 - E-mail ou senha incorretos no login
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail naoAutenticado(AuthenticationException ex) {
         log.warn("Falha de autenticação: {}", ex.getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos");
     }
 
-    // 403 - Logado, mas sem permissão (ex.: CLIENTE acessando recurso de outro usuário)
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail acessoNegado(AccessDeniedException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
-    // 409 - Conflito de dados
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail conflitoDados(DataIntegrityViolationException ex) {
         return ProblemDetail.forStatusAndDetail(
@@ -102,14 +88,11 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // 409 - Regra de negócio
     @ExceptionHandler(IllegalStateException.class)
     public ProblemDetail regraNegocio(IllegalStateException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
-    // Demais erros: ResponseStatusException (lançada nos services), 404 de rota,
-    // 405 de método etc. já carregam status e mensagem. O resto vira 500.
     @ExceptionHandler(Exception.class)
     public ProblemDetail erroGeral(Exception ex) {
         if (ex instanceof ErrorResponse errorResponse) {

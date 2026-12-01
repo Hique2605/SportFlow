@@ -1,9 +1,11 @@
 package com.example.SportFlow.Service;
 
 import com.example.SportFlow.Entity.Horario;
+import com.example.SportFlow.Entity.Quadra;
 import com.example.SportFlow.Repository.EsporteRepository;
 import com.example.SportFlow.Repository.HorarioRepository;
 import com.example.SportFlow.Repository.QuadraRepository;
+import com.example.SportFlow.config.UsuarioLogado;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,15 +21,18 @@ public class HorarioService {
     private final HorarioRepository repository;
     private final QuadraRepository quadraRepository;
     private final EsporteRepository esporteRepository;
+    private final UsuarioLogado usuarioLogado;
 
     public HorarioService(
             HorarioRepository repository,
             QuadraRepository quadraRepository,
-            EsporteRepository esporteRepository
+            EsporteRepository esporteRepository,
+            UsuarioLogado usuarioLogado
     ) {
         this.repository = repository;
         this.quadraRepository = quadraRepository;
         this.esporteRepository = esporteRepository;
+        this.usuarioLogado = usuarioLogado;
     }
 
     @Transactional(readOnly = true)
@@ -43,6 +48,8 @@ public class HorarioService {
     @Transactional
     public Horario criar(Horario dados) {
         validar(dados);
+        verificarGestorDaQuadra(dados.getQuadraId());
+        verificarConflito(dados, null);
 
         Horario horario = new Horario();
         preencher(horario, dados);
@@ -55,6 +62,9 @@ public class HorarioService {
         Horario horario = encontrar(id);
 
         validar(dados);
+        verificarGestorDaQuadra(horario.getQuadraId());
+        verificarGestorDaQuadra(dados.getQuadraId());
+        verificarConflito(dados, id);
         preencher(horario, dados);
 
         return repository.saveAndFlush(horario);
@@ -63,6 +73,7 @@ public class HorarioService {
     @Transactional
     public void excluir(UUID id) {
         Horario horario = encontrar(id);
+        verificarGestorDaQuadra(horario.getQuadraId());
 
         try {
             repository.delete(horario);
@@ -110,6 +121,15 @@ public class HorarioService {
             );
         }
 
+        Quadra quadra = quadraRepository.findById(horario.getQuadraId()).orElseThrow();
+        if (!quadra.getEsporteIds().contains(horario.getEsporteId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A quadra \"" + quadra.getNome() + "\" não aceita este esporte. "
+                            + "Edite a quadra para incluir o esporte ou escolha outro."
+            );
+        }
+
         if (horario.getDiaSemana() == null ||
                 horario.getDiaSemana() < 0 ||
                 horario.getDiaSemana() > 6) {
@@ -133,6 +153,28 @@ public class HorarioService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "A hora final deve ser posterior à hora inicial"
+            );
+        }
+    }
+
+    private void verificarGestorDaQuadra(UUID quadraId) {
+        Quadra quadra = quadraRepository.findById(quadraId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quadra inexistente: " + quadraId));
+        usuarioLogado.verificarGestor(quadra.getEstabelecimentoId());
+    }
+
+    private void verificarConflito(Horario novo, UUID idIgnorado) {
+        boolean conflita = repository.findAll().stream()
+                .filter(h -> idIgnorado == null || !h.getId().equals(idIgnorado))
+                .filter(h -> h.getQuadraId().equals(novo.getQuadraId()))
+                .filter(h -> h.getDiaSemana().equals(novo.getDiaSemana()))
+                .anyMatch(h -> novo.getHoraInicio().isBefore(h.getHoraFim())
+                        && h.getHoraInicio().isBefore(novo.getHoraFim()));
+
+        if (conflita) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Já existe um horário nesta quadra, neste dia, que se sobrepõe a este intervalo"
             );
         }
     }

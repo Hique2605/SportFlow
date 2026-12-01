@@ -6,14 +6,21 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-import java.util.UUID;
+import com.example.SportFlow.Entity.Funcionario;
+import com.example.SportFlow.Repository.FuncionarioRepository;
 
-/**
- * Atalho para os services descobrirem QUEM está fazendo a requisição
- * (dados vindos do token JWT) e aplicarem a regra "dono do recurso ou ADMIN".
- */
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
 @Component
 public class UsuarioLogado {
+
+    private final FuncionarioRepository funcionarioRepository;
+
+    public UsuarioLogado(FuncionarioRepository funcionarioRepository) {
+        this.funcionarioRepository = funcionarioRepository;
+    }
 
     public JWTUserData dados() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -31,9 +38,32 @@ public class UsuarioLogado {
         return dados().perfil() == Perfil.ADMIN;
     }
 
-    /** Lança 403 se o usuário logado não for o dono do recurso nem ADMIN. */
     public void verificarDonoOuAdmin(UUID donoId) {
         if (!isAdmin() && !id().equals(donoId)) {
+            throw new AccessDeniedException("Você não tem permissão para acessar este recurso");
+        }
+    }
+
+    public Set<UUID> estabelecimentosGerenciados() {
+        return funcionarioRepository.findByUsuarioIdAndAtivoTrue(id()).stream()
+                .map(Funcionario::getEstabelecimentoId)
+                .collect(Collectors.toSet());
+    }
+
+    public boolean podeGerenciar(UUID estabelecimentoId) {
+        return isAdmin()
+                || (estabelecimentoId != null
+                    && funcionarioRepository.existsByUsuarioIdAndEstabelecimentoIdAndAtivoTrue(id(), estabelecimentoId));
+    }
+
+    public void verificarGestor(UUID estabelecimentoId) {
+        if (!podeGerenciar(estabelecimentoId)) {
+            throw new AccessDeniedException("Você não gerencia este estabelecimento");
+        }
+    }
+
+    public void verificarDonoOuGestor(UUID donoId, UUID estabelecimentoId) {
+        if (!id().equals(donoId) && !podeGerenciar(estabelecimentoId)) {
             throw new AccessDeniedException("Você não tem permissão para acessar este recurso");
         }
     }

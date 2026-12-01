@@ -27,8 +27,6 @@ public class FuncionarioService {
         validarDados(dados);
         validarReferencias(dados);
 
-        // O mesmo usuário pode trabalhar em vários estabelecimentos,
-        // mas só pode ter um vínculo com cada um.
         if (repository.existsByUsuarioIdAndEstabelecimentoId(dados.getUsuarioId(), dados.getEstabelecimentoId())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -84,7 +82,6 @@ public class FuncionarioService {
     public void excluir(UUID id) {
         Funcionario funcionario = encontrar(id);
 
-        // Remove o vínculo opcional de responsável antes de excluir.
         repository.removerComoResponsavel(id);
 
         try {

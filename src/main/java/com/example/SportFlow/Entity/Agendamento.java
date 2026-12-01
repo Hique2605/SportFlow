@@ -65,17 +65,14 @@ public class Agendamento {
     @Builder.Default
     private OffsetDateTime atualizadoEm = OffsetDateTime.now();
 
-    /** Data + hora de início do jogo (horário local do estabelecimento). */
     public LocalDateTime momentoInicio() {
         return LocalDateTime.of(dataAgendamento, horaInicio);
     }
 
-    /** Data + hora de término do jogo. */
     public LocalDateTime momentoFim() {
         return LocalDateTime.of(dataAgendamento, horaFim);
     }
 
-    /** O jogo já terminou em relação ao instante informado? */
     public boolean jaTerminou(LocalDateTime agora) {
         return !momentoFim().isAfter(agora);
     }

@@ -47,7 +47,6 @@ public class EstabelecimentoService {
         return repository.findAll(Sort.by("nome"));
     }
 
-    /** Estabelecimentos que o usuário logado gerencia (vazio para quem não é funcionário). */
     @Transactional(readOnly = true)
     public List<Estabelecimento> listarGerenciados() {
         return repository.findAllById(usuarioLogado.estabelecimentosGerenciados()).stream()
@@ -63,7 +62,6 @@ public class EstabelecimentoService {
     @Transactional
     public Estabelecimento atualizar(UUID id, Estabelecimento dados) {
         Estabelecimento estabelecimento = encontrar(id);
-        // ADMIN ou gestor (funcionário ativo) deste estabelecimento
         usuarioLogado.verificarGestor(id);
         validarDados(dados);
 

@@ -28,10 +28,6 @@ public class Quadra {
     @Column(nullable = false)
     private Boolean ativo;
 
-    /**
-     * Esportes que a quadra aceita (tabela quadra_esporte, migration V1.5).
-     * @ElementCollection guarda só os ids, no mesmo estilo de estabelecimentoId.
-     */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "quadra_esporte", joinColumns = @JoinColumn(name = "quadra_id"))
     @Column(name = "esporte_id", nullable = false)
@@ -74,7 +70,6 @@ public class Quadra {
 
     public Set<UUID> getEsporteIds() { return esporteIds; }
     public void setEsporteIds(Set<UUID> value) {
-        // Mantém a MESMA coleção (o Hibernate acompanha as mudanças nela)
         this.esporteIds.clear();
         if (value != null) this.esporteIds.addAll(value);
     }

@@ -30,14 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Item 7: vários clientes tentam reservar O MESMO horário AO MESMO TEMPO.
- * Só um pode conseguir (201); os outros recebem 409.
- *
- * Esta classe NÃO usa @Transactional: cada requisição precisa gravar de verdade
- * (commit) para as outras threads enxergarem. @DirtiesContext descarta o banco
- * H2 no final para não sobrar dado para as outras classes de teste.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -73,7 +65,6 @@ class ConcorrenciaAgendamentoTests {
                 """.formatted(quadra, esporte));
         LocalDate quarta = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.WEDNESDAY));
 
-        // Um token por cliente
         List<String> tokens = new ArrayList<>();
         for (int i = 0; i < CLIENTES; i++) {
             String email = "cli" + i + "-" + sufixo + "@conc.test";
@@ -85,7 +76,6 @@ class ConcorrenciaAgendamentoTests {
             tokens.add(login(email));
         }
 
-        // Todos disparam juntos
         String corpo = """
                 {"horarioId": "%s", "dataAgendamento": "%s", "horaInicio": "19:00", "horaFim": "20:00"}
                 """.formatted(horario, quarta);

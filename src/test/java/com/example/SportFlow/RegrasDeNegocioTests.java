@@ -38,16 +38,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Um teste para cada regra corrigida na revisão de 27/11:
- *  1. valor do pagamento = valor da reserva
- *  2. avaliação só depois do jogo (coberto em CrudIntegrationTests)
- *  3. mudanças de status seguem o ciclo de vida
- *  4. encerramento automático das reservas que já passaram
- *  5. não reserva horário de hoje que já começou
- *  6. quadra ou estabelecimento inativo não aceita reserva
- *  7. reserva dupla simultânea (ver ConcorrenciaAgendamentoTests)
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -68,7 +58,7 @@ class RegrasDeNegocioTests {
     private String estabelecimentoId;
     private String quadraId;
     private String esporteId;
-    private String horarioSegunda;   // segunda-feira, 08:00 às 10:00, quadra de R$ 120/h
+    private String horarioSegunda;
     private LocalDate proximaSegunda;
 
     @BeforeEach
@@ -98,23 +88,18 @@ class RegrasDeNegocioTests {
         proximaSegunda = LocalDate.now(relogio).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
     }
 
-    // ------------------------------------------------------------- 1. valor do pagamento
-
     @Test
     void pagamentoDeveTerOValorDaReserva() throws Exception {
-        String reserva = reservar(horarioSegunda, proximaSegunda, "08:00", "09:30"); // 1h30 x 120 = 180
+        String reserva = reservar(horarioSegunda, proximaSegunda, "08:00", "09:30");
 
-        // valor menor (antes era aceito) -> 400
         pagar(reserva, "\"valor\": 0.01,").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("O valor do pagamento deve ser igual ao valor da reserva: R$ 180,00"));
 
-        // sem informar o valor -> usa o valor da reserva
         String pagamento = JsonPath.read(pagar(reserva, "")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.valor").value(180.0))
                 .andReturn().getResponse().getContentAsString(), "$.id");
 
-        // ADMIN também não consegue mudar o valor para outro diferente
         mockMvc.perform(com(put("/pagamentos/{id}", pagamento), tokenAdmin).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"valor": 50.00, "forma": "Dinheiro"}
@@ -122,23 +107,20 @@ class RegrasDeNegocioTests {
                 .andExpect(status().isBadRequest());
     }
 
-    // ------------------------------------------------------------- 3. ciclo de vida do status
-
     @Test
     void statusDeveSeguirOCicloDeVida() throws Exception {
         String reserva = reservar(horarioSegunda, proximaSegunda, "08:00", "09:00");
 
-        mudarStatus(reserva, "PENDENTE").andExpect(status().isConflict());     // já está
-        mudarStatus(reserva, "CONCLUIDO").andExpect(status().isConflict());    // pulou etapa
+        mudarStatus(reserva, "PENDENTE").andExpect(status().isConflict());
+        mudarStatus(reserva, "CONCLUIDO").andExpect(status().isConflict());
         mudarStatus(reserva, "CONFIRMADO").andExpect(status().isOk());
-        mudarStatus(reserva, "CONCLUIDO").andExpect(status().isConflict())     // jogo ainda não aconteceu
+        mudarStatus(reserva, "CONCLUIDO").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("A reserva só pode ser concluída depois")));
 
         moverParaOPassado(reserva);
         mudarStatus(reserva, "CONCLUIDO").andExpect(status().isOk());
-        mudarStatus(reserva, "CANCELADO").andExpect(status().isConflict());    // CONCLUIDO é final
+        mudarStatus(reserva, "CANCELADO").andExpect(status().isConflict());
 
-        // Cancelada não volta a ficar confirmada (antes voltava, sem checar conflito)
         String outra = reservar(horarioSegunda, proximaSegunda, "09:00", "10:00");
         mockMvc.perform(com(patch("/agendamentos/{id}/cancelar", outra), tokenCliente)).andExpect(status().isNoContent());
         mockMvc.perform(com(patch("/agendamentos/{id}/cancelar", outra), tokenCliente)).andExpect(status().isConflict());
@@ -155,8 +137,6 @@ class RegrasDeNegocioTests {
         assertEquals(PagamentoStatus.CANCELADO,
                 pagamentoRepository.findByAgendamentoId(UUID.fromString(reserva)).orElseThrow().getStatus());
     }
-
-    // ------------------------------------------------------------- 4. encerramento automático
 
     @Test
     void encerramentoAutomaticoConcluiConfirmadasECancelaPendentes() throws Exception {
@@ -179,10 +159,8 @@ class RegrasDeNegocioTests {
         assertEquals(StatusAgendamento.CANCELADO, statusDe(pendente));
         assertEquals(PagamentoStatus.CANCELADO,
                 pagamentoRepository.findByAgendamentoId(UUID.fromString(pendente)).orElseThrow().getStatus());
-        assertEquals(StatusAgendamento.PENDENTE, statusDe(futura)); // a futura não é tocada
+        assertEquals(StatusAgendamento.PENDENTE, statusDe(futura));
     }
-
-    // ------------------------------------------------------------- 5. hoje, mas já passou
 
     @Test
     void naoReservaHorarioDeHojeQueJaComecou() throws Exception {
@@ -197,11 +175,8 @@ class RegrasDeNegocioTests {
                 .andExpect(jsonPath("$.detail").value("Não é possível reservar um horário que já começou ou já passou"));
     }
 
-    // ------------------------------------------------------------- 6. inativos
-
     @Test
     void quadraOuEstabelecimentoInativoNaoAceitaReserva() throws Exception {
-        // quadra inativa
         comAdmin(put("/api/quadras/" + quadraId), """
                 {"estabelecimentoId": "%s", "nome": "Padel 1", "valorHora": 120.00, "esporteIds": ["%s"], "ativo": false}
                 """.formatted(estabelecimentoId, esporteId)).andExpect(status().isOk());
@@ -209,7 +184,6 @@ class RegrasDeNegocioTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("A quadra \"Padel 1\" está inativa e não aceita reservas"));
 
-        // quadra ativa de novo, estabelecimento inativo
         comAdmin(put("/api/quadras/" + quadraId), """
                 {"estabelecimentoId": "%s", "nome": "Padel 1", "valorHora": 120.00, "esporteIds": ["%s"], "ativo": true}
                 """.formatted(estabelecimentoId, esporteId)).andExpect(status().isOk());
@@ -220,8 +194,6 @@ class RegrasDeNegocioTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Este estabelecimento está inativo e não aceita reservas"));
     }
-
-    // ------------------------------------------------------------- auxiliares
 
     private String login(String email) throws Exception {
         return JsonPath.read(mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -275,7 +247,6 @@ class RegrasDeNegocioTests {
                         """.formatted(novo)));
     }
 
-    /** Simula que o jogo já aconteceu: joga a data para a semana passada. */
     private void moverParaOPassado(String agendamentoId) {
         Agendamento a = agendamentoRepository.findById(UUID.fromString(agendamentoId)).orElseThrow();
         a.setDataAgendamento(LocalDate.now(relogio).minusDays(7));

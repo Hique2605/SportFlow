@@ -15,7 +15,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Sem GEMINI_API_KEY: o sistema sobe normalmente e o assistente responde 503 com uma mensagem clara. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

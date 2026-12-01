@@ -40,7 +40,6 @@ public class AvaliacaoService {
         return AvaliacaoResponse.from(encontrar(id));
     }
 
-    /** Só o dono do agendamento (ou ADMIN) avalia, uma vez, e nunca um agendamento cancelado. */
     @Transactional
     public AvaliacaoResponse criar(AvaliacaoRequest dto) {
         Agendamento agendamento = agendamentoRepository.findById(dto.agendamentoId())
@@ -52,8 +51,6 @@ public class AvaliacaoService {
             throw new IllegalStateException("Não é possível avaliar um agendamento cancelado");
         }
 
-        // Só avalia quem jogou: reserva concluída, ou confirmada com o horário já encerrado
-        // (o encerramento automático roda a cada 5 minutos, então pode ainda não ter passado)
         boolean jogoAconteceu = agendamento.getStatus() == StatusAgendamento.CONCLUIDO
                 || (agendamento.getStatus() == StatusAgendamento.CONFIRMADO
                     && agendamento.jaTerminou(LocalDateTime.now(relogio)));

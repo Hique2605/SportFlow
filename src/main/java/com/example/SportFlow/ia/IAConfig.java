@@ -9,18 +9,9 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 
-/**
- * Configuração da IA (LangChain4j + Google Gemini) — mesma ideia do OpenAiConfig do PDF,
- * trocando o provedor: aqui o ChatModel é o GoogleAiGeminiChatModel.
- *
- * A chave vem da variável de ambiente GEMINI_API_KEY (nunca no código nem no git).
- * Sem chave, este bean não é criado: o resto do sistema funciona normalmente e o
- * assistente responde 503 explicando o que falta.
- */
 @Configuration
 public class IAConfig {
 
-    /** Modelo principal (sportflow.ia.modelo). */
     @Bean(name = "chatModel")
     @ConditionalOnExpression("!'${sportflow.ia.api-key:}'.isBlank()")
     public ChatModel chatModel(
@@ -32,10 +23,6 @@ public class IAConfig {
         return gemini(apiKey, modelo, temperatura, timeoutSegundos, logRequisicoes);
     }
 
-    /**
-     * Modelo reserva (sportflow.ia.modelo-reserva): usado quando o principal falha,
-     * por exemplo com 503 "model is currently experiencing high demand" do Google.
-     */
     @Bean(name = "chatModelReserva")
     @ConditionalOnExpression("!'${sportflow.ia.api-key:}'.isBlank() and !'${sportflow.ia.modelo-reserva:}'.isBlank()")
     public ChatModel chatModelReserva(
@@ -52,11 +39,9 @@ public class IAConfig {
         return GoogleAiGeminiChatModel.builder()
                 .apiKey(apiKey)
                 .modelName(modelo)
-                .temperature(temperatura)       // baixa = respostas mais previsíveis
+                .temperature(temperatura)
                 .timeout(Duration.ofSeconds(timeoutSegundos))
-                .maxRetries(0)                  // sem esperar: se falhar, o AssistenteService tenta o modelo reserva
-                // Gemini 3+: quando o modelo chama uma ferramenta, ele manda uma "assinatura de raciocínio"
-                // que precisa voltar na requisição seguinte (senão a API responde 400).
+                .maxRetries(0)
                 .returnThinking(true)
                 .sendThinking(true)
                 .logRequestsAndResponses(logRequisicoes)

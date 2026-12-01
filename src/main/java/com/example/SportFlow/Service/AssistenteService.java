@@ -33,13 +33,6 @@ import java.util.regex.Pattern;
 import dev.langchain4j.data.message.ChatMessage;
 import org.springframework.beans.factory.annotation.Qualifier;
 
-/**
- * Orquestra o assistente de reservas:
- *   1. confere se a IA está configurada e se o usuário não passou do limite
- *   2. monta o AiServices (Gemini + ferramentas + memória da conversa) e envia a mensagem
- *   3. separa da resposta a linha "SUGESTOES: OP1, OP3" e troca os códigos pelos horários reais
- *   4. confere de novo se cada horário continua livre antes de devolver
- */
 @Slf4j
 @Service
 public class AssistenteService {
@@ -98,8 +91,6 @@ public class AssistenteService {
         String nome = usuarioRepository.findById(usuarioId).map(u -> u.getNome()).orElse("cliente");
         String hoje = LocalDateTime.now(relogio).format(HOJE);
 
-        // Guarda o histórico antes: se o modelo falhar no meio, desfaz o que entrou
-        // (senão a mensagem do usuário ficaria repetida na tentativa com o modelo reserva)
         List<ChatMessage> historicoAntes = new ArrayList<>(memoria.get(usuarioId).messages());
 
         String resposta;
@@ -123,7 +114,6 @@ public class AssistenteService {
         return montarResposta(usuarioId, resposta == null ? "" : resposta);
     }
 
-    /** Monta o AiServices (modelo + memória + ferramentas) e faz a pergunta. */
     private String perguntar(ChatModel modeloIA, UUID usuarioId, String mensagem, String nome, String hoje) {
         AssistenteReservas assistente = AiServices.builder(AssistenteReservas.class)
                 .chatModel(modeloIA)
@@ -133,7 +123,6 @@ public class AssistenteService {
         return assistente.conversar(usuarioId, mensagem.trim(), nome, hoje);
     }
 
-    /** Erro do provedor -> resposta HTTP com mensagem amigável. */
     private ResponseStatusException traduzirErro(RuntimeException e) {
         if (e instanceof RateLimitException) {
             log.warn("Gemini recusou por limite de uso: {}", resumo(e));
@@ -154,7 +143,6 @@ public class AssistenteService {
         memoria.limpar(usuarioLogado.id());
     }
 
-    /** Separa o texto das sugestões e troca os códigos OPn pelos horários reais. */
     RespostaAssistenteResponse montarResposta(UUID usuarioId, String resposta) {
         Set<String> codigos = new LinkedHashSet<>();
 
@@ -163,7 +151,6 @@ public class AssistenteService {
             Matcher m = CODIGO.matcher(linha.group(1));
             while (m.find()) codigos.add(m.group().toUpperCase());
         }
-        // Se o modelo esqueceu a linha final mas citou códigos no texto, aproveita esses
         Matcher noTexto = CODIGO.matcher(resposta);
         while (noTexto.find()) codigos.add(noTexto.group().toUpperCase());
 
@@ -175,7 +162,7 @@ public class AssistenteService {
         for (String codigo : codigos) {
             if (sugestoes.size() == MAXIMO_SUGESTOES) break;
             OpcaoLivre opcao = memoria.opcao(usuarioId, codigo);
-            if (opcao != null && disponibilidade.continuaLivre(opcao)) {   // código desconhecido ou já ocupado: ignora
+            if (opcao != null && disponibilidade.continuaLivre(opcao)) {
                 sugestoes.add(SugestaoReservaResponse.from(opcao));
             }
         }

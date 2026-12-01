@@ -7,10 +7,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
 
-/**
- * Uma opção que a IA recomendou, já com os dados REAIS do banco.
- * O front usa horarioId + dataAgendamento para fazer o POST /agendamentos normal.
- */
 public record SugestaoReservaResponse(
         UUID horarioId,
         LocalDate dataAgendamento,

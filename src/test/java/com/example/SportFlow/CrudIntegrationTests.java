@@ -32,10 +32,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Testes de integração passando por TODAS as camadas
- * (Security/JWT -> Controller -> Service -> Repository -> banco H2).
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -78,18 +74,13 @@ class CrudIntegrationTests {
         tokenCliente = login("cliente@teste.com", SENHA);
     }
 
-    // ------------------------------------------------------------------ segurança
-
     @Test
     void deveAplicarAutenticacaoEAutorizacao() throws Exception {
-        // sem token -> 401
         mockMvc.perform(get("/api/esportes")).andExpect(status().isUnauthorized());
 
-        // token inválido -> 401
         mockMvc.perform(get("/api/esportes").header(HttpHeaders.AUTHORIZATION, "Bearer token-falso"))
                 .andExpect(status().isUnauthorized());
 
-        // senha errada -> 401
         mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -97,7 +88,6 @@ class CrudIntegrationTests {
                                 """))
                 .andExpect(status().isUnauthorized());
 
-        // cliente lê o catálogo, mas não altera -> 403
         mockMvc.perform(com(get("/api/esportes"), tokenCliente)).andExpect(status().isOk());
         mockMvc.perform(com(post("/api/esportes"), tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -106,14 +96,12 @@ class CrudIntegrationTests {
                                 """))
                 .andExpect(status().isForbidden());
 
-        // cliente não lista usuários, mas vê os próprios dados
         mockMvc.perform(com(get("/usuarios"), tokenCliente)).andExpect(status().isForbidden());
         mockMvc.perform(com(get("/usuarios/me"), tokenCliente))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("cliente@teste.com"))
                 .andExpect(jsonPath("$.senha").doesNotExist());
 
-        // e-mail repetido no cadastro -> 409
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -124,7 +112,6 @@ class CrudIntegrationTests {
 
     @Test
     void usuarioCriadoPeloAdminDeveConseguirLogar() throws Exception {
-        // Antes desta correção a senha era salva sem BCrypt e o login falhava
         mockMvc.perform(com(post("/usuarios"), tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -136,8 +123,6 @@ class CrudIntegrationTests {
 
         login("novo@teste.com", SENHA);
     }
-
-    // ------------------------------------------------------------------ validações
 
     @Test
     void deveValidarDadosDeEntrada() throws Exception {
@@ -163,8 +148,6 @@ class CrudIntegrationTests {
                                 """))
                 .andExpect(status().isBadRequest());
     }
-
-    // ------------------------------------------------------------------ CRUD do catálogo
 
     @Test
     void deveExecutarCrudDoCatalogo() throws Exception {
@@ -208,8 +191,6 @@ class CrudIntegrationTests {
         mockMvc.perform(com(get("/api/horarios/{id}", horarioId), tokenAdmin)).andExpect(status().isNotFound());
     }
 
-    // ------------------------------------------------------------------ fluxo principal
-
     @Test
     void deveExecutarFluxoAgendamentoPagamentoAvaliacao() throws Exception {
         String esporteId = criarEsporte("Tênis");
@@ -217,7 +198,6 @@ class CrudIntegrationTests {
         String horarioId = criarHorario(quadraId, esporteId);
         LocalDate segunda = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
 
-        // 1) cliente agenda (valor calculado: 120,00/h x 1h)
         String agendamentoJson = agendar(horarioId, segunda, "08:00", "09:00")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.usuarioId").value(clienteId))
@@ -226,13 +206,10 @@ class CrudIntegrationTests {
                 .andReturn().getResponse().getContentAsString();
         String agendamentoId = JsonPath.read(agendamentoJson, "$.id");
 
-        // conflito na mesma quadra -> 409
         agendar(horarioId, segunda, "08:30", "09:00").andExpect(status().isConflict());
 
-        // data que não é segunda -> 400
         agendar(horarioId, segunda.plusDays(1), "08:00", "09:00").andExpect(status().isBadRequest());
 
-        // 2) cliente paga
         String pagamentoJson = mockMvc.perform(com(post("/pagamentos"), tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -243,11 +220,9 @@ class CrudIntegrationTests {
                 .andReturn().getResponse().getContentAsString();
         String pagamentoId = JsonPath.read(pagamentoJson, "$.id");
 
-        // cliente não pode confirmar o próprio pagamento -> 403
         mockMvc.perform(com(patch("/pagamentos/{id}/confirmar", pagamentoId), tokenCliente))
                 .andExpect(status().isForbidden());
 
-        // 3) admin confirma -> pagamento PAGO e agendamento CONFIRMADO
         mockMvc.perform(com(patch("/pagamentos/{id}/confirmar", pagamentoId), tokenAdmin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PAGO"));
@@ -256,7 +231,6 @@ class CrudIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMADO"));
 
-        // 4) antes do jogo ainda não dá para avaliar -> 409
         mockMvc.perform(com(post("/avaliacao"), tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -264,12 +238,10 @@ class CrudIntegrationTests {
                                 """.formatted(agendamentoId)))
                 .andExpect(status().isConflict());
 
-        // simula que o jogo já aconteceu (semana passada)
         Agendamento jogado = agendamentoRepository.findById(UUID.fromString(agendamentoId)).orElseThrow();
         jogado.setDataAgendamento(LocalDate.now().minusDays(7));
         agendamentoRepository.saveAndFlush(jogado);
 
-        // depois do jogo, o cliente avalia
         mockMvc.perform(com(post("/avaliacao"), tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -279,7 +251,6 @@ class CrudIntegrationTests {
                 .andExpect(jsonPath("$.nota").value(5))
                 .andExpect(jsonPath("$.agendamentoId").value(agendamentoId));
 
-        // segunda avaliação do mesmo agendamento -> 409 ; nota fora da faixa -> 400
         mockMvc.perform(com(post("/avaliacao"), tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -294,7 +265,6 @@ class CrudIntegrationTests {
                                 """.formatted(agendamentoId)))
                 .andExpect(status().isBadRequest());
 
-        // 5) outro cliente não enxerga o agendamento -> 403
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -310,8 +280,6 @@ class CrudIntegrationTests {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
-    // ------------------------------------------------------------------ gestor e esportes da quadra
-
     @Test
     void gestorGerenciaSomenteOsProprios_EstabelecimentosEQuadraSoAceitaSeusEsportes() throws Exception {
         String futebol = criarEsporte("Futebol");
@@ -320,10 +288,8 @@ class CrudIntegrationTests {
         String outro = criarEstabelecimento("Outra Arena", "outra@arena.test");
         String outroAinda = criarEstabelecimento("Terceira Arena", "terceira@arena.test");
 
-        // O cliente vira gestor (funcionário) de DOIS estabelecimentos -> permitido desde a V1.4
         vincularFuncionario(clienteId, meu);
         vincularFuncionario(clienteId, outroAinda);
-        // ...mas não duas vezes no mesmo -> 409
         mockMvc.perform(com(post("/api/funcionarios"), tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -331,12 +297,10 @@ class CrudIntegrationTests {
                                 """.formatted(clienteId, meu)))
                 .andExpect(status().isConflict());
 
-        // /usuarios/me/estabelecimentos lista o que ele gerencia
         mockMvc.perform(com(get("/usuarios/me/estabelecimentos"), tokenCliente))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
-        // Edita o próprio estabelecimento (200), o dos outros não (403)
         String dadosEstab = """
                 {"nome": "%s", "email": "%s", "estado": "SC", "cep": "88801-000"}
                 """;
@@ -349,13 +313,11 @@ class CrudIntegrationTests {
                         .content(dadosEstab.formatted("Invasão", "outra@arena.test")))
                 .andExpect(status().isForbidden());
 
-        // Criar estabelecimento e esporte continua sendo só do ADMIN
         mockMvc.perform(com(post("/api/estabelecimentos"), tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(dadosEstab.formatted("Nova", "nova@arena.test")))
                 .andExpect(status().isForbidden());
 
-        // Quadra: sem esportes -> 400 ; no próprio estabelecimento -> 201 ; no dos outros -> 403
         String quadraJson = """
                 {"estabelecimentoId": "%s", "nome": "Areia 1", "valorHora": 80.00, "esporteIds": [%s]}
                 """;
@@ -373,7 +335,6 @@ class CrudIntegrationTests {
         mockMvc.perform(com(get("/api/quadras/{id}", quadra), tokenCliente))
                 .andExpect(jsonPath("$.esporteIds[0]").value(volei));
 
-        // Horário com esporte que a quadra não aceita (futebol na areia) -> 400 ; com vôlei -> 201
         String horarioJson = """
                 {"quadraId": "%s", "esporteId": "%s", "diaSemana": 1, "horaInicio": "18:00:00", "horaFim": "19:00:00"}
                 """;
@@ -385,13 +346,11 @@ class CrudIntegrationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(horarioJson.formatted(quadra, volei))));
 
-        // Tirar o vôlei da quadra enquanto há horário de vôlei -> 409
         mockMvc.perform(com(put("/api/quadras/{id}", quadra), tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(quadraJson.formatted(meu, "\"" + futebol + "\"")))
                 .andExpect(status().isConflict());
 
-        // Outro cliente reserva e paga no estabelecimento do gestor
         String tokenJogador = registrarELogar("Jogador", "jogador@teste.com");
         LocalDate segunda = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
         String agendamento = idDe(mockMvc.perform(com(post("/agendamentos"), tokenJogador)
@@ -405,13 +364,11 @@ class CrudIntegrationTests {
                         {"agendamentoId": "%s", "valor": 80.00, "forma": "PIX"}
                         """.formatted(agendamento))));
 
-        // O gestor enxerga a reserva e o pagamento (com o nome do cliente)
         mockMvc.perform(com(get("/agendamentos"), tokenCliente))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '%s')].usuarioNome".formatted(agendamento)).value("Jogador"));
         mockMvc.perform(com(get("/pagamentos/{id}", pagamento), tokenCliente)).andExpect(status().isOk());
 
-        // O próprio jogador não confirma; o gestor confirma -> reserva CONFIRMADA
         mockMvc.perform(com(patch("/pagamentos/{id}/confirmar", pagamento), tokenJogador))
                 .andExpect(status().isForbidden());
         mockMvc.perform(com(patch("/pagamentos/{id}/confirmar", pagamento), tokenCliente))
@@ -420,8 +377,6 @@ class CrudIntegrationTests {
         mockMvc.perform(com(get("/agendamentos/{id}", agendamento), tokenJogador))
                 .andExpect(jsonPath("$.status").value("CONFIRMADO"));
 
-        // O gestor muda o status da reserva; um estranho não vê nem muda
-        // (concluir antes do horário de término não é permitido -> 409; cancelar pode)
         mockMvc.perform(com(patch("/agendamentos/{id}/status", agendamento), tokenCliente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -443,8 +398,6 @@ class CrudIntegrationTests {
                                 """))
                 .andExpect(status().isForbidden());
     }
-
-    // ------------------------------------------------------------------ auxiliares
 
     private String login(String email, String senha) throws Exception {
         String resposta = mockMvc.perform(post("/auth/login")

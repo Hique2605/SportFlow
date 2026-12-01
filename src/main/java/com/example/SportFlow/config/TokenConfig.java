@@ -17,7 +17,7 @@ import java.util.UUID;
 public class TokenConfig {
 
     private static final String ISSUER = "SportFlow";
-    private static final long VALIDADE_SEGUNDOS = 86400; // 24 horas
+    private static final long VALIDADE_SEGUNDOS = 86400;
 
     private final Algorithm algorithm;
 
@@ -25,7 +25,6 @@ public class TokenConfig {
         this.algorithm = Algorithm.HMAC256(secret);
     }
 
-    /** Gera o token assinado com e-mail (subject), id e perfil do usuário. */
     public String generateToken(Usuario user) {
         return JWT.create()
                 .withIssuer(ISSUER)
@@ -37,7 +36,6 @@ public class TokenConfig {
                 .sign(algorithm);
     }
 
-    /** Valida assinatura, emissor e validade. Token inválido = Optional vazio. */
     public Optional<JWTUserData> validateToken(String token) {
         try {
             DecodedJWT decoded = JWT.require(algorithm)
@@ -47,7 +45,6 @@ public class TokenConfig {
 
             UUID userId = UUID.fromString(decoded.getClaim("userId").asString());
             String perfilClaim = decoded.getClaim("perfil").asString();
-            // Tokens antigos (gerados antes dos perfis) são tratados como CLIENTE
             Perfil perfil = perfilClaim == null ? Perfil.CLIENTE : Perfil.valueOf(perfilClaim);
 
             return Optional.of(new JWTUserData(userId, decoded.getSubject(), perfil));

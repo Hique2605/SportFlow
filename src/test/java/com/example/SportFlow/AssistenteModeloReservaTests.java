@@ -26,10 +26,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Se o modelo principal falhar (ex.: 503 "high demand" do Google), o assistente
- * tenta o modelo reserva, sem repetir a mensagem do usuário no histórico.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -82,7 +78,6 @@ class AssistenteModeloReservaTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mensagem").value("Resposta do modelo reserva."));
 
-        // O histórico que chegou ao reserva tem a mensagem do usuário UMA vez só
         long mensagensDoUsuario = RESERVA_RECEBEU.get(0).messages().stream()
                 .filter(m -> m instanceof UserMessage).count();
         assertThat(mensagensDoUsuario).isEqualTo(1);

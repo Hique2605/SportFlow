@@ -13,10 +13,8 @@ public interface FuncionarioRepository extends JpaRepository<Funcionario, UUID> 
 
     boolean existsByUsuarioIdAndEstabelecimentoId(UUID usuarioId, UUID estabelecimentoId);
 
-    /** O usuário é funcionário ATIVO deste estabelecimento? (= pode gerenciar) */
     boolean existsByUsuarioIdAndEstabelecimentoIdAndAtivoTrue(UUID usuarioId, UUID estabelecimentoId);
 
-    /** Vínculos ativos do usuário: quais estabelecimentos ele gerencia. */
     List<Funcionario> findByUsuarioIdAndAtivoTrue(UUID usuarioId);
 
     @Modifying

@@ -45,16 +45,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Testa o assistente de IA de ponta a ponta SEM chamar o Gemini de verdade:
- * o ChatModel é trocado por um "Gemini falso" que segue um roteiro.
- *
- *   1ª chamada (mensagem do usuário)  -> pede para executar a ferramenta buscarHorariosLivres
- *   2ª chamada (resultado da ferramenta) -> responde um texto recomendando a 1ª opção + "SUGESTOES: OPx, OP99"
- *
- * Assim conferimos: o LangChain4j chama nosso @Tool, a busca só devolve horários livres,
- * o backend troca o código pelo horário real e ignora código inventado (OP99).
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -63,7 +53,6 @@ class AssistenteIATests {
 
     private static final String SENHA = "SenhaForte123";
 
-    /** Guarda tudo o que o "Gemini" recebeu, para o teste conferir. */
     static final List<ChatRequest> RECEBIDOS = new CopyOnWriteArrayList<>();
 
     @TestConfiguration
@@ -133,7 +122,6 @@ class AssistenteIATests {
         String quadra = criar("/api/quadras", """
                 {"estabelecimentoId": "%s", "nome": "Padel 1", "valorHora": 120.00, "esporteIds": ["%s"]}
                 """.formatted(estab, esporte));
-        // Dois horários na segunda: 08h e 09h
         horarioId = criar("/api/horarios", """
                 {"quadraId": "%s", "esporteId": "%s", "diaSemana": 1, "horaInicio": "08:00:00", "horaFim": "09:00:00"}
                 """.formatted(quadra, esporte));
@@ -153,7 +141,6 @@ class AssistenteIATests {
 
     @Test
     void assistenteSugereSomenteHorarioLivreComDadosReais() throws Exception {
-        // A segunda às 08h já está ocupada -> não pode ser sugerida
         mockMvc.perform(com(post("/agendamentos"), tokenAdmin).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"horarioId": "%s", "dataAgendamento": "%s", "horaInicio": "08:00", "horaFim": "09:00"}
@@ -162,7 +149,7 @@ class AssistenteIATests {
 
         String json = conversar("Quero jogar padel na segunda de manhã")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sugestoes.length()").value(1))       // OP99 (inventado) foi ignorado
+                .andExpect(jsonPath("$.sugestoes.length()").value(1))
                 .andExpect(jsonPath("$.sugestoes[0].dataAgendamento").value(segunda.toString()))
                 .andExpect(jsonPath("$.sugestoes[0].horaInicio").value("09:00:00"))
                 .andExpect(jsonPath("$.sugestoes[0].estabelecimentoNome").value("Arena Teste"))
@@ -172,14 +159,12 @@ class AssistenteIATests {
         String mensagem = JsonPath.read(json, "$.mensagem");
         assertThat(mensagem).startsWith("Achei uma boa opção na Arena Teste").doesNotContain("SUGESTOES").doesNotContain("OP");
 
-        // O que o "Gemini" recebeu: instruções com o nome do usuário e a data de hoje + as ferramentas
         ChatRequest primeira = RECEBIDOS.get(0);
         SystemMessage sistema = (SystemMessage) primeira.messages().get(0);
         assertThat(sistema.text()).contains("Joana").contains("Assistente de Reservas do SportFlow");
         assertThat(primeira.toolSpecifications()).extracting(ToolSpecification::name)
                 .contains("buscarHorariosLivres", "listarEsportes", "listarEstabelecimentos", "minhasReservas");
 
-        // O resultado da ferramenta (dados do banco) não traz o horário ocupado das 08:00
         ToolExecutionResultMessage resultado = (ToolExecutionResultMessage) RECEBIDOS.get(1).messages()
                 .get(RECEBIDOS.get(1).messages().size() - 1);
         assertThat(resultado.text()).contains("09:00 às 10:00").doesNotContain("08:00 às 09:00");
@@ -190,14 +175,13 @@ class AssistenteIATests {
         conversar("oi").andExpect(status().isOk());
         conversar("quero padel").andExpect(status().isOk());
 
-        // na 2ª mensagem o modelo recebe o histórico (sistema + oi + resposta + nova mensagem)
         int antes = RECEBIDOS.get(1).messages().size();
         assertThat(antes).isGreaterThanOrEqualTo(4);
 
         mockMvc.perform(com(delete("/api/ia/assistente"), tokenCliente)).andExpect(status().isNoContent());
         RECEBIDOS.clear();
         conversar("oi de novo").andExpect(status().isOk());
-        assertThat(RECEBIDOS.get(0).messages()).hasSize(2);   // só sistema + mensagem nova
+        assertThat(RECEBIDOS.get(0).messages()).hasSize(2);
     }
 
     @Test
@@ -210,8 +194,6 @@ class AssistenteIATests {
         for (int i = 0; i < 10; i++) conversar("oi " + i).andExpect(status().isOk());
         conversar("mais uma").andExpect(status().isTooManyRequests());
     }
-
-    // ------------------------------------------------------------------ auxiliares
 
     private ResultActions conversar(String texto) throws Exception {
         return mockMvc.perform(com(post("/api/ia/assistente"), tokenCliente).contentType(MediaType.APPLICATION_JSON)

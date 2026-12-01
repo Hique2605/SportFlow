@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assistente IA — SportFlow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header id="topo" class="topo"></header>
+
+  <main class="conteudo conteudo-assistente">
+    <div class="cabecalho-pagina">
+      <div>
+        <h1>Assistente de reservas <span class="tag-ia">IA</span></h1>
+        <p>Diga o que você quer jogar e eu procuro os horários livres para você.</p>
+      </div>
+      <button id="btn-nova-conversa" class="btn btn-secundario" type="button">Nova conversa</button>
+    </div>
+
+    <div id="alerta" class="alerta alerta-erro" hidden></div>
+
+    <section class="card chat">
+      <div id="mensagens" class="chat-mensagens" aria-live="polite"></div>
+
+      <div id="ideias" class="chat-ideias chips"></div>
+
+      <form id="form-chat" class="chat-entrada" autocomplete="off">
+        <textarea id="entrada" rows="1" maxlength="500"
+                  placeholder="Ex.: quero jogar futebol sábado à noite até R$ 150"></textarea>
+        <button id="btn-enviar" class="btn btn-primario" type="submit" title="Enviar">Enviar</button>
+      </form>
+      <p class="chat-rodape">
+        O assistente usa IA (Google Gemini) e consulta os horários reais do SportFlow.
+        Ele só sugere: quem confirma a reserva é você.
+      </p>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/dados.js"></script>
+  <script src="js/acoes.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/assistente.js"></script>
+</body>
+</html>

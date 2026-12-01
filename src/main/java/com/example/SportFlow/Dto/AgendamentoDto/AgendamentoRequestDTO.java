@@ -9,11 +9,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
 
-/**
- * usuarioId é opcional: se não vier, o agendamento é feito para o usuário do token.
- * Só ADMIN pode agendar em nome de outro usuário.
- * O valorTotal não é mais enviado: é calculado pelo servidor (valor/hora da quadra x duração).
- */
 public record AgendamentoRequestDTO(
         @Schema(description = "Opcional: sem ele, o agendamento é do dono do token", nullable = true)
         UUID usuarioId,

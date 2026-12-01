@@ -50,7 +50,6 @@ public class AgendamentoService {
     private final UsuarioLogado usuarioLogado;
     private final Clock relogio;
 
-    /** Status que o encerramento automático procura. */
     private static final List<StatusAgendamento> EM_ABERTO =
             List.of(StatusAgendamento.PENDENTE, StatusAgendamento.CONFIRMADO);
 
@@ -78,17 +77,12 @@ public class AgendamentoService {
         return AgendamentoResponseDTO.fromEntity(salvo);
     }
 
-    /**
-     * ADMIN vê todos.
-     * Os demais veem os próprios + os dos estabelecimentos que gerenciam (gestor).
-     */
     @Transactional(readOnly = true)
     public List<AgendamentoResponseDTO> listar() {
         if (usuarioLogado.isAdmin()) {
             return agendamentoRepository.findAll().stream().map(AgendamentoResponseDTO::fromEntity).toList();
         }
 
-        // LinkedHashMap pelo id: junta as duas listas sem repetir
         Map<UUID, Agendamento> todos = new LinkedHashMap<>();
         agendamentoRepository.findByUsuarioId(usuarioLogado.id()).forEach(a -> todos.put(a.getId(), a));
 
@@ -125,7 +119,6 @@ public class AgendamentoService {
                     "Somente agendamentos pendentes podem ser alterados");
         }
 
-        // CLIENTE não pode transferir o agendamento para outra pessoa
         UUID usuarioId = dto.usuarioId() == null ? entity.getUsuario().getId() : resolverUsuario(dto.usuarioId());
         Horario horario = buscarHorario(dto.horarioId());
         Quadra quadra = travarQuadra(horario.getQuadraId());
@@ -144,11 +137,6 @@ public class AgendamentoService {
         return AgendamentoResponseDTO.fromEntity(agendamentoRepository.save(entity));
     }
 
-    /**
-     * ADMIN ou gestor do estabelecimento da reserva.
-     * Só aceita as mudanças previstas no ciclo de vida (StatusAgendamento.podeIrPara):
-     *   PENDENTE -> CONFIRMADO/CANCELADO, CONFIRMADO -> CONCLUIDO/CANCELADO.
-     */
     @Transactional
     public AgendamentoResponseDTO atualizarStatus(UUID id, StatusAgendamento novoStatus) {
         Agendamento entity = buscarEntidade(id);
@@ -172,7 +160,6 @@ public class AgendamentoService {
         return AgendamentoResponseDTO.fromEntity(agendamentoRepository.save(entity));
     }
 
-    /** Dono, gestor do estabelecimento ou ADMIN. Também cancela o pagamento, se ainda estiver pendente. */
     @Transactional
     public void cancelar(UUID id) {
         Agendamento entity = buscarEntidade(id);
@@ -185,16 +172,6 @@ public class AgendamentoService {
         log.info("Agendamento {} cancelado pelo usuário {}", id, usuarioLogado.id());
     }
 
-    /**
-     * Encerramento automático (chamado pela tarefa agendada em AgendadorConfig).
-     * Reservas cujo horário de término já passou:
-     *   CONFIRMADO -> CONCLUIDO
-     *   PENDENTE   -> CANCELADO (e o pagamento pendente também é cancelado)
-     *
-     * Não depende de usuário logado: roda "em nome do sistema".
-     *
-     * @return quantas reservas foram concluídas e quantas canceladas
-     */
     @Transactional
     public ResultadoEncerramento encerrarAgendamentosPassados() {
         LocalDateTime agora = agora();
@@ -203,7 +180,7 @@ public class AgendamentoService {
 
         for (Agendamento a : agendamentoRepository.findByStatusInAndDataAgendamentoLessThanEqual(EM_ABERTO, agora.toLocalDate())) {
             if (!a.jaTerminou(agora)) {
-                continue; // é de hoje, mas ainda não terminou
+                continue;
             }
             if (a.getStatus() == StatusAgendamento.CONFIRMADO) {
                 a.setStatus(StatusAgendamento.CONCLUIDO);
@@ -221,22 +198,17 @@ public class AgendamentoService {
         return new ResultadoEncerramento(concluidos, cancelados);
     }
 
-    /** Resultado do encerramento automático (útil nos logs e nos testes). */
     public record ResultadoEncerramento(int concluidos, int cancelados) {}
 
-    /** Somente ADMIN (regra no SecurityConfig). */
     @Transactional
     public void deletar(UUID id) {
         if (!agendamentoRepository.existsById(id)) {
             throw new EntityNotFoundException("Agendamento não encontrado: " + id);
         }
         agendamentoRepository.deleteById(id);
-        agendamentoRepository.flush(); // força o erro de FK (409) aparecer aqui, se houver pagamento/avaliação
+        agendamentoRepository.flush();
     }
 
-    // ---------- métodos auxiliares ----------
-
-    /** Define para quem é o agendamento e bloqueia CLIENTE agendando para outra pessoa. */
     private UUID resolverUsuario(UUID usuarioIdInformado) {
         UUID logado = usuarioLogado.id();
         if (usuarioIdInformado == null || usuarioIdInformado.equals(logado)) {
@@ -254,7 +226,6 @@ public class AgendamentoService {
                     "A hora de fim deve ser posterior à hora de início");
         }
 
-        // A data pode ser hoje, mas o horário não pode já ter começado
         if (!LocalDateTime.of(dto.dataAgendamento(), dto.horaInicio()).isAfter(agora())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Não é possível reservar um horário que já começou ou já passou");
@@ -277,7 +248,6 @@ public class AgendamentoService {
                     "Este estabelecimento está inativo e não aceita reservas");
         }
 
-        // DayOfWeek: 1 = segunda ... 7 = domingo  ->  % 7 deixa domingo = 0 (padrão da tabela horario)
         int diaDaData = dto.dataAgendamento().getDayOfWeek().getValue() % 7;
         if (diaDaData != horario.getDiaSemana()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -300,7 +270,6 @@ public class AgendamentoService {
         }
     }
 
-    /** valor/hora da quadra x duração em horas (2 casas decimais). */
     private BigDecimal calcularValor(Quadra quadra, AgendamentoRequestDTO dto) {
         long minutos = Duration.between(dto.horaInicio(), dto.horaFim()).toMinutes();
         return quadra.getValorHora()
@@ -308,17 +277,12 @@ public class AgendamentoService {
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
     }
 
-    /**
-     * Trava a quadra (SELECT ... FOR UPDATE) e devolve a entidade.
-     * Enquanto esta transação não terminar, outra reserva da mesma quadra espera.
-     */
     private Quadra travarQuadra(UUID quadraId) {
         quadraRepository.travarParaReserva(quadraId)
                 .orElseThrow(() -> new EntityNotFoundException("Quadra não encontrada: " + quadraId));
         return quadraRepository.findById(quadraId).orElseThrow();
     }
 
-    /** 409 se a mudança de status não for permitida pelo ciclo de vida da reserva. */
     private void exigirTransicao(Agendamento agendamento, StatusAgendamento novo) {
         StatusAgendamento atual = agendamento.getStatus();
         if (atual == novo) {
@@ -331,7 +295,6 @@ public class AgendamentoService {
         }
     }
 
-    /** Marca a reserva como CANCELADA e cancela o pagamento, se ainda estiver pendente. */
     private void aplicarCancelamento(Agendamento agendamento) {
         agendamento.setStatus(StatusAgendamento.CANCELADO);
         agendamento.setAtualizadoEm(OffsetDateTime.now());
@@ -341,12 +304,10 @@ public class AgendamentoService {
                 .ifPresent(p -> p.setStatus(PagamentoStatus.CANCELADO));
     }
 
-    /** Agora, no fuso dos estabelecimentos (ver RelogioConfig). */
     private LocalDateTime agora() {
         return LocalDateTime.now(relogio);
     }
 
-    /** Agendamento -> horário -> quadra -> estabelecimento. */
     private UUID estabelecimentoDe(Agendamento agendamento) {
         return quadraRepository.findById(agendamento.getHorario().getQuadraId())
                 .map(Quadra::getEstabelecimentoId)

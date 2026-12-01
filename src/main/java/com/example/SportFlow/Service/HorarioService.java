@@ -62,8 +62,8 @@ public class HorarioService {
         Horario horario = encontrar(id);
 
         validar(dados);
-        verificarGestorDaQuadra(horario.getQuadraId());   // quadra atual
-        verificarGestorDaQuadra(dados.getQuadraId());     // quadra nova (se mudou)
+        verificarGestorDaQuadra(horario.getQuadraId());
+        verificarGestorDaQuadra(dados.getQuadraId());
         verificarConflito(dados, id);
         preencher(horario, dados);
 
@@ -121,7 +121,6 @@ public class HorarioService {
             );
         }
 
-        // A quadra precisa aceitar o esporte do horário (lista da quadra, migration V1.5)
         Quadra quadra = quadraRepository.findById(horario.getQuadraId()).orElseThrow();
         if (!quadra.getEsporteIds().contains(horario.getEsporteId())) {
             throw new ResponseStatusException(
@@ -158,12 +157,6 @@ public class HorarioService {
         }
     }
 
-    /**
-     * Impede dois horários da mesma quadra, no mesmo dia, com faixas que se sobrepõem
-     * (ex.: 08:00–10:00 e 09:00–11:00, ou dois 08:00–10:00 iguais).
-     * idIgnorado: na atualização, o próprio horário não conta como conflito.
-     */
-    /** ADMIN ou gestor do estabelecimento dono da quadra. */
     private void verificarGestorDaQuadra(UUID quadraId) {
         Quadra quadra = quadraRepository.findById(quadraId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quadra inexistente: " + quadraId));

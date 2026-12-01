@@ -16,16 +16,6 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Ferramentas que o Gemini pode chamar durante a conversa (function calling).
- *
- * O LangChain4j lê as anotações @Tool/@P e descreve cada método para o modelo
- * (nome, para que serve, parâmetros). Quando o modelo decide usar uma, o LangChain4j
- * chama o método Java e devolve o texto de retorno para o modelo.
- *
- * Os dados vêm SEMPRE do banco (DisponibilidadeService); a IA só interpreta.
- * Uma instância por pergunta, já sabendo quem é o usuário.
- */
 public class FerramentasReserva {
 
     private static final Locale PT_BR = Locale.of("pt", "BR");
@@ -103,8 +93,6 @@ public class FerramentasReserva {
                         r.status(), dinheiro(r.valor())))
                 .collect(Collectors.joining("\n"));
     }
-
-    // ------------------------------------------------------------------ auxiliares
 
     private static LocalDate data(String texto) {
         return texto == null || texto.isBlank() ? null : LocalDate.parse(texto.trim());

@@ -28,11 +28,6 @@ import java.util.UUID;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/**
- * Todos os métodos devolvem DTO montado DENTRO da transação.
- * Antes a entidade era devolvida ao controller e o Jackson tentava ler o
- * agendamento (LAZY) depois da transação fechada, gerando erro 500.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -59,7 +54,6 @@ public class PagamentoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este agendamento já possui um pagamento");
         }
 
-        // O valor vem da reserva; o cliente não escolhe quanto paga
         BigDecimal valor = exigirValorDaReserva(dto.valor(), agendamento);
 
         Pagamento novo = Pagamento.builder()
@@ -76,10 +70,6 @@ public class PagamentoService {
         return PagamentoResponse.from(salvo);
     }
 
-    /**
-     * ADMIN vê todos.
-     * Os demais veem os dos próprios agendamentos + os dos estabelecimentos que gerenciam.
-     */
     @Transactional(readOnly = true)
     public List<PagamentoResponse> listarTodos() {
         if (usuarioLogado.isAdmin()) {
@@ -88,7 +78,6 @@ public class PagamentoService {
 
         UUID logado = usuarioLogado.id();
         Set<UUID> gerenciados = usuarioLogado.estabelecimentosGerenciados();
-        // quadraId -> estabelecimentoId (uma consulta só, em vez de uma por pagamento)
         Map<UUID, UUID> estabelecimentoDaQuadra = quadraRepository.findAll().stream()
                 .collect(Collectors.toMap(Quadra::getId, Quadra::getEstabelecimentoId));
 
@@ -115,7 +104,6 @@ public class PagamentoService {
         return PagamentoResponse.from(pagamento);
     }
 
-    /** Somente ADMIN (regra no SecurityConfig). */
     @Transactional
     public PagamentoResponse atualizar(UUID id, PagamentoUpdateRequest dados) {
         Pagamento pagamento = encontrar(id);
@@ -127,7 +115,6 @@ public class PagamentoService {
         return PagamentoResponse.from(pagamentoRepository.save(pagamento));
     }
 
-    /** ADMIN ou gestor do estabelecimento. Confirma o pagamento e o agendamento junto. */
     @Transactional
     public PagamentoResponse confirmarPagamento(UUID id) {
         Pagamento pagamento = encontrar(id);
@@ -147,7 +134,6 @@ public class PagamentoService {
         return PagamentoResponse.from(pagamentoRepository.save(pagamento));
     }
 
-    /** Dono do agendamento, gestor do estabelecimento ou ADMIN. */
     @Transactional
     public PagamentoResponse cancelarPagamento(UUID id) {
         Pagamento pagamento = encontrar(id);
@@ -160,7 +146,6 @@ public class PagamentoService {
         return PagamentoResponse.from(pagamentoRepository.save(pagamento));
     }
 
-    /** Somente ADMIN. */
     @Transactional
     public void excluir(UUID id) {
         Pagamento pagamento = encontrar(id);
@@ -172,29 +157,21 @@ public class PagamentoService {
         pagamentoRepository.delete(pagamento);
     }
 
-    // ---------- auxiliares ----------
-
     private Pagamento encontrar(UUID id) {
         return pagamentoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pagamento não encontrado"));
     }
 
-    /** Dono do agendamento, gestor do estabelecimento ou ADMIN. */
     private void verificarAcesso(Pagamento pagamento) {
         usuarioLogado.verificarDonoOuGestor(pagamento.getAgendamento().getUsuario().getId(), estabelecimentoDo(pagamento));
     }
 
-    /** Pagamento -> agendamento -> horário -> quadra -> estabelecimento. */
     private UUID estabelecimentoDo(Pagamento pagamento) {
         return quadraRepository.findById(pagamento.getAgendamento().getHorario().getQuadraId())
                 .map(Quadra::getEstabelecimentoId)
                 .orElse(null);
     }
 
-    /**
-     * O pagamento tem que cobrir exatamente o valor da reserva.
-     * Sem valor informado -> usa o valorTotal. Valor diferente -> 400.
-     */
     private BigDecimal exigirValorDaReserva(BigDecimal informado, Agendamento agendamento) {
         BigDecimal esperado = agendamento.getValorTotal();
         if (informado != null && informado.compareTo(esperado) != 0) {

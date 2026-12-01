@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entrar — SportFlow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="pagina-auth">
+
+    <section class="auth-marca">
+      <a class="logo" href="index.html"><span class="logo-icone">⚽</span> SportFlow</a>
+      <div class="auth-chamada">
+        <h1>Sua quadra, <span>no seu horário.</span></h1>
+        <p>Encontre estabelecimentos, reserve horários e acompanhe pagamentos em um só lugar.</p>
+      </div>
+      <p class="auth-rodape">Trabalho final — Desenvolvimento Backend com Spring Boot</p>
+    </section>
+
+    <section class="auth-conteudo">
+      <div class="auth-caixa">
+        <h2>Bem-vindo de volta</h2>
+        <p class="card-subtitulo">Entre para ver suas reservas.</p>
+
+        <div id="alerta" class="alerta alerta-erro" hidden></div>
+
+        <form id="form-login" novalidate>
+          <div class="campo">
+            <label for="email">E-mail</label>
+            <input id="email" type="text" placeholder="voce@email.com" autocomplete="username">
+          </div>
+
+          <div class="campo">
+            <label for="senha">Senha</label>
+            <input id="senha" type="password" placeholder="••••••••" autocomplete="current-password">
+          </div>
+
+          <button id="btn-entrar" class="btn btn-primario btn-bloco" type="submit">Entrar</button>
+        </form>
+
+        <p class="auth-alternativa">
+          Ainda não tem conta? <a href="cadastro.html">Cadastre-se</a>
+        </p>
+
+        <div class="auth-dica">
+          <strong>Acesso de administrador:</strong> usuário <code>admin</code>, senha <code>admin</code>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>

@@ -8,13 +8,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
-/**
- * CORS: libera o front-end (rodando em outra porta, ex.: Live Server 5500)
- * a chamar esta API pelo navegador.
- *
- * Sem isso o navegador bloqueia a resposta, mesmo que a API funcione no Postman.
- * Em produção, troque os padrões abaixo pelo domínio real do front.
- */
 @Configuration
 public class CorsConfig {
 

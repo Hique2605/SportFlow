@@ -13,11 +13,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
-/**
- * Executa uma vez por requisição: lê o header "Authorization: Bearer <token>",
- * valida o JWT e, se estiver válido, marca o usuário como autenticado
- * (com o perfil como ROLE_ADMIN ou ROLE_CLIENTE).
- */
 @Component
 public class SecurityFilter extends OncePerRequestFilter {
 

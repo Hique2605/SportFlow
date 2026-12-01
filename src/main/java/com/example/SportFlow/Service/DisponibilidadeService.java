@@ -34,20 +34,10 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * Responde "quais horários estão LIVRES?" a partir dos dados reais do banco.
- *
- * É usada pelo assistente de IA (as ferramentas @Tool chamam estes métodos), mas
- * não depende de IA: é regra de negócio comum, por isso fica na camada Service.
- *
- * Um horário livre = horário ativo, de quadra e estabelecimento ativos, que ainda
- * não começou e sem reserva (não cancelada) na mesma quadra naquele intervalo.
- */
 @Service
 @RequiredArgsConstructor
 public class DisponibilidadeService {
 
-    /** Para a busca não varrer meses inteiros. */
     public static final int MAXIMO_DIAS = 14;
 
     private final EsporteRepository esporteRepository;
@@ -58,23 +48,19 @@ public class DisponibilidadeService {
     private final AvaliacaoRepository avaliacaoRepository;
     private final Clock relogio;
 
-    /** Filtros da busca. Todos opcionais (null = sem filtro). */
     public record Filtro(String esporte, LocalDate dataInicial, LocalDate dataFinal,
                          LocalTime horaMinima, LocalTime horaMaxima,
                          BigDecimal valorMaximo, String local, int limite) {}
 
-    /** Um horário livre numa data específica. */
     public record OpcaoLivre(UUID horarioId, LocalDate data, LocalTime horaInicio, LocalTime horaFim,
                              UUID estabelecimentoId, String estabelecimentoNome, String bairro, String cidade,
                              UUID quadraId, String quadraNome, String esporteNome,
                              BigDecimal valor, Double notaMedia) {}
 
-    /** Resumo de um estabelecimento para o assistente. */
     public record ResumoEstabelecimento(String nome, String bairro, String cidade, List<String> esportes,
                                         BigDecimal menorValorHora, BigDecimal maiorValorHora,
                                         Double notaMedia, long avaliacoes) {}
 
-    /** Reserva futura do usuário, já com nomes em vez de ids. */
     public record ReservaResumo(LocalDate data, LocalTime horaInicio, LocalTime horaFim, String estabelecimentoNome,
                                 String quadraNome, String esporteNome, StatusAgendamento status, BigDecimal valor) {}
 
@@ -97,7 +83,7 @@ public class DisponibilidadeService {
 
         List<OpcaoLivre> opcoes = new ArrayList<>();
         for (LocalDate dia = inicio; !dia.isAfter(fim); dia = dia.plusDays(1)) {
-            int diaSemana = dia.getDayOfWeek().getValue() % 7; // 0 = domingo, igual à tabela horario
+            int diaSemana = dia.getDayOfWeek().getValue() % 7;
 
             for (Horario h : c.horarios) {
                 if (!Boolean.TRUE.equals(h.getAtivo()) || h.getDiaSemana() != diaSemana) continue;
@@ -137,7 +123,6 @@ public class DisponibilidadeService {
                 .toList();
     }
 
-    /** Confere de novo, na hora de mostrar, se a opção continua livre. */
     @Transactional(readOnly = true)
     public boolean continuaLivre(OpcaoLivre o) {
         return LocalDateTime.of(o.data(), o.horaInicio()).isAfter(LocalDateTime.now(relogio))
@@ -191,9 +176,6 @@ public class DisponibilidadeService {
                 .toList();
     }
 
-    // ------------------------------------------------------------------ auxiliares
-
-    /** Tudo o que a busca precisa, carregado uma vez (poucas consultas em vez de uma por horário). */
     private Catalogo carregarCatalogo() {
         Catalogo c = new Catalogo();
         esporteRepository.findAll().forEach(e -> c.esportes.put(e.getId(), e.getNome()));
@@ -201,7 +183,6 @@ public class DisponibilidadeService {
         quadraRepository.findAll().forEach(q -> c.quadras.put(q.getId(), q));
         c.horarios = horarioRepository.findAll();
 
-        // Nota média por estabelecimento: avaliação -> agendamento -> horário -> quadra -> estabelecimento
         Map<UUID, Horario> horarioPorId = c.horarios.stream().collect(Collectors.toMap(Horario::getId, Function.identity()));
         Map<UUID, List<Short>> notas = new HashMap<>();
         for (Avaliacao av : avaliacaoRepository.findAll()) {
@@ -231,7 +212,6 @@ public class DisponibilidadeService {
         return q.getValorHora().multiply(BigDecimal.valueOf(minutos)).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
     }
 
-    /** "Beach Tênis" -> "beach tenis" (sem acento, minúsculo). null/vazio -> null. */
     static String normalizar(String texto) {
         if (texto == null || texto.isBlank()) return null;
         return Normalizer.normalize(texto.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();

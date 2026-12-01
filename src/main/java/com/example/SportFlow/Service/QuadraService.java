@@ -46,7 +46,6 @@ public class QuadraService {
     @Transactional
     public Quadra criar(Quadra dados) {
         validar(dados);
-        // ADMIN ou gestor do estabelecimento onde a quadra vai ficar
         usuarioLogado.verificarGestor(dados.getEstabelecimentoId());
 
         Quadra quadra = new Quadra();
@@ -68,7 +67,6 @@ public class QuadraService {
         validar(dados);
 
         Quadra quadra = encontrar(id);
-        // Precisa gerenciar o estabelecimento atual e, se trocar, o novo também
         usuarioLogado.verificarGestor(quadra.getEstabelecimentoId());
         usuarioLogado.verificarGestor(dados.getEstabelecimentoId());
         verificarEsportesEmUso(quadra, dados.getEsporteIds());
@@ -159,7 +157,6 @@ public class QuadraService {
         }
     }
 
-    /** Não deixa tirar da quadra um esporte que ainda tem horários cadastrados. */
     private void verificarEsportesEmUso(Quadra quadra, Set<UUID> novosEsportes) {
         boolean algumEmUso = horarioRepository.findByQuadraId(quadra.getId()).stream()
                 .anyMatch(h -> !novosEsportes.contains(h.getEsporteId()));

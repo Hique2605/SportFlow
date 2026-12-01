@@ -497,11 +497,3 @@ java -jar target/SportFlow-0.0.1-SNAPSHOT.jar
 3. Faça o commit: `git commit -m "feat: adiciona minha feature"`;
 4. Envie a branch: `git push origin feature/minha-feature`;
 5. Abra um Pull Request.
-
----
-
-<div align="center">
-
-Desenvolvido com dedicação pela equipe **SportFlow**.
-
-</div>
